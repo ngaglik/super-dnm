@@ -1,22 +1,325 @@
 <template>
-    <div class="dashboard-container">
-        <n-card title="Super Duty Nurse manager" :segmented="segmented">
-            <n-space vertical> </n-space>
-        </n-card>
+    <div class="dashboard-root">
+        <div class="dashboard-header">
+            <div class="dashboard-title">
+                <span class="dashboard-icon">📊</span>
+                <div>
+                    <h2>Ringkasan Super Duty Nurse Manager</h2>
+                    <p>Tahun {{ selectedYear }}</p>
+                </div>
+            </div>
+            <div class="dashboard-controls">
+                <n-select
+                    v-model:value="selectedYear"
+                    :options="yearOptions"
+                    style="width: 120px"
+                />
+                <n-button type="primary" :loading="loading" @click="loadData">
+                    Muat Ulang
+                </n-button>
+            </div>
+        </div>
+
+        <n-spin :show="loading" description="Memuat data...">
+            <template v-if="dashboard">
+                <!-- ── Stat Cards ───────────────────────────────── -->
+                <div class="stat-grid">
+                    <div class="stat-card stat-card--blue">
+                        <div class="stat-card__icon">📋</div>
+                        <div class="stat-card__body">
+                            <div class="stat-card__value">{{ dashboard.totalForms }}</div>
+                            <div class="stat-card__label">Total Formulir</div>
+                        </div>
+                    </div>
+                    <div class="stat-card stat-card--teal">
+                        <div class="stat-card__icon">📅</div>
+                        <div class="stat-card__body">
+                            <div class="stat-card__value">{{ dashboard.thisYearForms }}</div>
+                            <div class="stat-card__label">Tahun Ini</div>
+                        </div>
+                    </div>
+                    <div class="stat-card stat-card--green">
+                        <div class="stat-card__icon">✅</div>
+                        <div class="stat-card__body">
+                            <div class="stat-card__value">{{ dashboard.statusSummary.approved }}</div>
+                            <div class="stat-card__label">Disetujui</div>
+                        </div>
+                    </div>
+                    <div class="stat-card stat-card--orange">
+                        <div class="stat-card__icon">⏳</div>
+                        <div class="stat-card__body">
+                            <div class="stat-card__value">{{ dashboard.statusSummary.proses }}</div>
+                            <div class="stat-card__label">Dalam Proses</div>
+                        </div>
+                    </div>
+                    <div class="stat-card stat-card--purple">
+                        <div class="stat-card__icon">📝</div>
+                        <div class="stat-card__body">
+                            <div class="stat-card__value">{{ dashboard.statusSummary.draft }}</div>
+                            <div class="stat-card__label">Draft</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── Charts Row ──────────────────────────────── -->
+                <div class="charts-row">
+                    <!-- Monthly Forms Chart -->
+                    <n-card title="Formulir per Bulan" class="chart-card" size="small">
+                        <div v-if="monthlyChartData.length === 0" class="chart-empty">
+                            <n-empty description="Belum ada data" />
+                        </div>
+                        <div v-else class="bar-chart-wrapper">
+                            <div v-for="(item, i) in monthlyChartData" :key="i" class="bar-row">
+                                <div class="bar-label">{{ item.label }}</div>
+                                <div class="bar-track">
+                                    <div class="bar-fill" :style="{ width: item.pct + '%', background: '#3b82f6' }">
+                                        <span v-if="item.pct >= 10" class="bar-pct-inside">{{ item.count }}</span>
+                                    </div>
+                                    <span v-if="item.pct < 10" class="bar-pct-outside">{{ item.count }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </n-card>
+
+                    <!-- Compliance Chart -->
+                    <n-card title="Kepatuhan Bulan Ini" class="chart-card" size="small">
+                        <div v-if="complianceData.length === 0" class="chart-empty">
+                            <n-empty description="Belum ada data" />
+                        </div>
+                        <div v-else class="compliance-grid">
+                            <div v-for="(item, i) in complianceData" :key="i" class="compliance-item">
+                                <div class="compliance-label">{{ item.label }}</div>
+                                <n-progress
+                                    type="line"
+                                    :percentage="item.rate"
+                                    :indicator-placement="'inside'"
+                                    :height="20"
+                                    :border-radius="4"
+                                    :color="item.rate >= 80 ? '#22c55e' : item.rate >= 50 ? '#f59e0b' : '#ef4444'"
+                                    :track-color="'#e5e7eb'"
+                                >
+                                    {{ item.compliant }}/{{ item.total }}
+                                </n-progress>
+                            </div>
+                        </div>
+                    </n-card>
+                </div>
+
+                <!-- ── Room Stats ──────────────────────────────── -->
+                <n-card title="Statistik per Ruangan (Bulan Ini)" class="section-card" size="small">
+                    <n-data-table
+                        v-if="dashboard.roomStats && dashboard.roomStats.length > 0"
+                        :columns="roomColumns"
+                        :data="dashboard.roomStats"
+                        :max-height="300"
+                        size="small"
+                        striped
+                    />
+                    <n-empty v-else description="Belum ada data ruangan" />
+                </n-card>
+            </template>
+
+            <n-empty v-else-if="!loading" description="Pilih tahun dan klik Muat Ulang" />
+        </n-spin>
     </div>
 </template>
 
-<script setup lang="ts">
-import { ref } from "vue";
-
-const segmented = {
-    content: "soft",
-    footer: "soft",
-};
-</script>
+<script src="./Dashboard.ts" />
 
 <style scoped>
-.dashboard-container {
-    padding: 20px;
+.dashboard-root {
+    padding: 4px;
+}
+
+.dashboard-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.dashboard-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dashboard-icon {
+    font-size: 28px;
+}
+
+.dashboard-title h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--n-text-color, #1e293b);
+}
+
+.dashboard-title p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--n-text-color-3, #94a3b8);
+}
+
+.dashboard-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ── Stat Grid ─────────────────────────────────────────── */
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.stat-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    transition: box-shadow 0.2s;
+}
+
+.stat-card:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.stat-card__icon {
+    font-size: 28px;
+    flex-shrink: 0;
+}
+
+.stat-card__body {
+    min-width: 0;
+}
+
+.stat-card__value {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.stat-card__label {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.stat-card--blue .stat-card__value { color: #3b82f6; }
+.stat-card--teal .stat-card__value { color: #14b8a6; }
+.stat-card--green .stat-card__value { color: #22c55e; }
+.stat-card--orange .stat-card__value { color: #f59e0b; }
+.stat-card--purple .stat-card__value { color: #8b5cf6; }
+
+/* ── Charts Row ─────────────────────────────────────────── */
+.charts-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+@media (max-width: 900px) {
+    .charts-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+.chart-card {
+    border-radius: 10px;
+}
+
+.chart-empty {
+    padding: 30px 0;
+}
+
+/* ── Bar Chart ──────────────────────────────────────────── */
+.bar-chart-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 0;
+}
+
+.bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.bar-label {
+    width: 40px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+    flex-shrink: 0;
+    text-align: right;
+}
+
+.bar-track {
+    flex: 1;
+    height: 22px;
+    background: #f1f5f9;
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+}
+
+.bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: width 0.4s ease;
+    min-width: 0;
+}
+
+.bar-pct-inside {
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+}
+
+.bar-pct-outside {
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+    white-space: nowrap;
+}
+
+/* ── Compliance ─────────────────────────────────────────── */
+.compliance-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 4px 0;
+}
+
+.compliance-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.compliance-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+}
+
+/* ── Section Card ───────────────────────────────────────── */
+.section-card {
+    border-radius: 10px;
+    margin-bottom: 16px;
 }
 </style>
